@@ -132,21 +132,44 @@ function verifySignature(rawBody: string, signature: string, secret: string): bo
 
 function detectEventType(envelope: WebhookEnvelope): EventType {
   const declared = typeof envelope.event === 'string' ? envelope.event : ''
+  const declaredLower = declared.toLowerCase()
 
   if (declared === 'message.incoming') return 'message.incoming'
   if (declared === 'message.status')   return 'message.status'
   if (declared === 'device.status')    return 'device.status'
 
+  // Some Wablas variants use alternate event labels for tracking callbacks.
+  if (declaredLower.includes('status') || declaredLower.includes('tracking')) {
+    return 'message.status'
+  }
+
   // Heuristic fallback: infer from payload shape
   const flat = (envelope.data ?? envelope) as Record<string, unknown>
+  const statusOnlyValues = ['sent', 'delivered', 'read', 'failed', 'pending', 'received', 'cancel', 'rejected']
+  const statusRaw = typeof flat.status === 'string'
+    ? flat.status
+    : typeof flat.delivery_status === 'string'
+      ? flat.delivery_status
+      : ''
+  const hasStatusValue = statusOnlyValues.includes(String(statusRaw).toLowerCase())
+  const hasStatusIdentity =
+    'id' in flat ||
+    'messageId' in flat ||
+    'message_id' in flat ||
+    'wablas_message_id' in flat
+
+  // Prioritise message.status when payload has explicit status + message identity.
+  if (hasStatusValue && hasStatusIdentity) {
+    return 'message.status'
+  }
+
   if ('deviceId' in flat && !('message' in flat) && !('messageType' in flat) &&
       (flat.status === 'connected' || flat.status === 'disconnected' || flat.status === 'inactive')) {
     return 'device.status'
   }
   if ('messageType' in flat || 'message' in flat || 'from' in flat || 'phone' in flat) {
-    // Distinguish incoming vs status by presence of a status field
-    const s = String(flat.status ?? '')
-    const statusOnlyValues = ['sent', 'delivered', 'read', 'failed', 'pending', 'received', 'cancel', 'rejected']
+    // Distinguish incoming vs status for flatter callback payloads.
+    const s = String(flat.status ?? flat.delivery_status ?? '').toLowerCase()
     if (statusOnlyValues.includes(s) && !('message' in flat) && !('messageType' in flat)) {
       return 'message.status'
     }
