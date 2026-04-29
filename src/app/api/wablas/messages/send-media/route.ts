@@ -25,6 +25,22 @@ interface SendMediaResult {
   status: string
 }
 
+function extractWablasMessageId(result: unknown): string | null {
+  if (!result || typeof result !== 'object') return null
+
+  const data = (result as { data?: unknown }).data
+  if (!data || typeof data !== 'object') return null
+
+  const directId = (data as { id?: unknown }).id
+  if (typeof directId === 'string' && directId.trim()) return directId
+
+  const messages = (data as { messages?: unknown }).messages
+  if (!Array.isArray(messages) || messages.length === 0) return null
+
+  const firstId = (messages[0] as { id?: unknown } | undefined)?.id
+  return typeof firstId === 'string' && firstId.trim() ? firstId : null
+}
+
 // ─── Route ────────────────────────────────────────────────────────────────────
 
 /**
@@ -93,22 +109,22 @@ export async function POST(request: NextRequest) {
     switch (mediaType) {
       case 'image': {
         const res = await wablas.sendImage(phone, mediaUrl, caption)
-        wablasId = res.data?.id ?? null
+        wablasId = extractWablasMessageId(res)
         break
       }
       case 'document': {
         const res = await wablas.sendDocument(phone, mediaUrl, caption)
-        wablasId = res.data?.id ?? null
+        wablasId = extractWablasMessageId(res)
         break
       }
       case 'video': {
         const res = await wablas.sendVideo(phone, mediaUrl, caption)
-        wablasId = res.data?.id ?? null
+        wablasId = extractWablasMessageId(res)
         break
       }
       case 'audio': {
         const res = await wablas.sendAudio(phone, mediaUrl)
-        wablasId = res.data?.id ?? null
+        wablasId = extractWablasMessageId(res)
         break
       }
     }

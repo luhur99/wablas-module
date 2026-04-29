@@ -26,6 +26,22 @@ interface SendResult {
   status: string
 }
 
+function extractWablasMessageId(result: unknown): string | null {
+  if (!result || typeof result !== 'object') return null
+
+  const data = (result as { data?: unknown }).data
+  if (!data || typeof data !== 'object') return null
+
+  const directId = (data as { id?: unknown }).id
+  if (typeof directId === 'string' && directId.trim()) return directId
+
+  const messages = (data as { messages?: unknown }).messages
+  if (!Array.isArray(messages) || messages.length === 0) return null
+
+  const firstId = (messages[0] as { id?: unknown } | undefined)?.id
+  return typeof firstId === 'string' && firstId.trim() ? firstId : null
+}
+
 // ─── Route ────────────────────────────────────────────────────────────────────
 
 /**
@@ -100,7 +116,7 @@ export async function POST(request: NextRequest) {
       priority: priority === 'high',
     })
 
-    const wablasId = result.data?.id ?? null
+    const wablasId = extractWablasMessageId(result)
     record = await markMessageSent(record.id, auth.user.id, wablasId)
 
     console.info('[wablas/send] sent', { userId: auth.user.id, phone, wablasId })
