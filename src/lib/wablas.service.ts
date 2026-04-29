@@ -93,7 +93,7 @@ const defaultLogger: WablasLogger = {
 // ─── Service Options ──────────────────────────────────────────────────────────
 
 export interface WablasServiceOptions {
-  /** Base API URL — defaults to https://console.wablas.com */
+  /** Base API URL — defaults to https://console.wablas.com/api */
   baseURL?: string
   /** Request timeout in ms — defaults to 30 000 */
   timeout?: number
@@ -147,6 +147,26 @@ function assertNonEmpty<T>(arr: T[], label = 'array'): void {
   }
 }
 
+function normalizeBaseUrl(input?: string): string {
+  const fallback = 'https://console.wablas.com/api'
+  const raw = (input ?? fallback).trim().replace(/\/$/, '')
+
+  try {
+    const url = new URL(raw)
+    const host = url.hostname.toLowerCase()
+
+    // console.wablas.com expects /api; many regional/custom hosts already expose
+    // the API at root and should not be rewritten.
+    if (host === 'console.wablas.com' && !url.pathname.endsWith('/api')) {
+      return `${raw}/api`
+    }
+  } catch {
+    // Keep raw as-is and let Axios surface a clear request error if invalid.
+  }
+
+  return raw
+}
+
 // ─── Main Service ─────────────────────────────────────────────────────────────
 
 /**
@@ -177,12 +197,12 @@ export class WablasService {
     this.maxRetries = opts.maxRetries ?? 3
     this.log = opts.silent ? { info: () => {}, warn: () => {}, error: () => {} } : (opts.logger ?? defaultLogger)
 
-    const baseURL = (opts.baseURL ?? 'https://console.wablas.com').replace(/\/$/, '')
+    const baseURL = normalizeBaseUrl(opts.baseURL)
     const timeout = opts.timeout ?? 30_000
     const headers = { Authorization: `${token}.${secretKey}`, 'Content-Type': 'application/json' }
 
-    this.http = axios.create({ baseURL: `${baseURL}/api`, timeout, headers })
-    this.httpV2 = axios.create({ baseURL: `${baseURL}/api/v2`, timeout, headers })
+    this.http = axios.create({ baseURL, timeout, headers })
+    this.httpV2 = axios.create({ baseURL: `${baseURL}/v2`, timeout, headers })
 
     this.attachInterceptors(this.http, 'v1')
     this.attachInterceptors(this.httpV2, 'v2')
