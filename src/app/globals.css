@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --wablas-green: #25D366;
+    --wablas-teal: #128C7E;
+    --wablas-dark: #075E54;
+    --wablas-light: #DCF8C6;
+  }
+
+  * {
+    @apply border-gray-200;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+}
