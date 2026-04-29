@@ -153,11 +153,9 @@ function normalizeBaseUrl(input?: string): string {
 
   try {
     const url = new URL(raw)
-    const host = url.hostname.toLowerCase()
-
-    // console.wablas.com expects /api; many regional/custom hosts already expose
-    // the API at root and should not be rewritten.
-    if (host === 'console.wablas.com' && !url.pathname.endsWith('/api')) {
+    // Wablas endpoints are served under /api for both console and regional
+    // domains. If users provide a host-only URL, normalize it here.
+    if (!url.pathname.endsWith('/api')) {
       return `${raw}/api`
     }
   } catch {
